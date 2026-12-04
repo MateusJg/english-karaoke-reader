@@ -1,0 +1,57 @@
+:root{font-family:Inter,Segoe UI,Arial,sans-serif;color:#17263c;background:#f3f6fb}*{box-sizing:border-box}body{margin:0}.shell{max-width:1250px;margin:auto;padding:0 22px}header{display:flex;justify-content:space-between;align-items:center;padding:24px 0;gap:16px}.brand{display:flex;align-items:center;gap:12px}.brand strong{display:block;font-size:20px}.brand small{display:block;color:#728198;margin-top:4px}.logo{background:#1d63e8;color:white;width:42px;height:42px;display:grid;place-items:center;border-radius:13px}.offline{color:#4e8068;font-size:12px}.intro{background:linear-gradient(115deg,#102647,#1f5097);color:white;border-radius:20px;padding:30px 36px;margin-bottom:22px}.intro h1{font-size:clamp(25px,3.2vw,37px);margin:9px 0}.intro p{color:#dce7fa;max-width:670px;line-height:1.6;margin-bottom:0}.eyebrow{font-size:11px;letter-spacing:2px;color:#8cc8ff;font-weight:700}.layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(285px,1fr);gap:20px}.panel{background:white;border:1px solid #e2e8f2;border-radius:17px;padding:22px;margin-bottom:18px;box-shadow:0 3px 15px #12213b08}.panelhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:18px}.panel h2{font-size:17px;margin:0}.actions{display:flex;flex-wrap:wrap;gap:8px}button,select{font:inherit}button{border:0;cursor:pointer;border-radius:10px;padding:10px 13px;font-weight:600}button:hover{filter:brightness(.96)}button:focus-visible,.token:focus-visible{outline:3px solid #90b8ff;outline-offset:2px}.primary{background:#2167e9;color:white}.subtle{background:#eef3fc;color:#24508e}.reader{min-height:270px;padding:20px;background:#f8faff;border:1px solid #e5ebf5;border-radius:13px;font-size:23px;line-height:2.05;overflow-wrap:anywhere}.token{display:inline;border-radius:5px;cursor:pointer;padding:2px 1px;transition:background .1s}.token:hover,.token:focus{background:#dbe9ff}.token.active{background:#ffdc75;color:#1d2939;box-shadow:0 0 0 3px #ffdc7566}.token.sentence{border-bottom:2px solid #aac8fa}.playbar{padding-top:20px}.playbuttons{display:flex;justify-content:center;gap:12px;align-items:center}.playbuttons button{min-width:44px}.playbuttons .big{padding:14px 22px}.settings{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:22px 0 15px}.settings label{font-size:13px;color:#53627a;display:flex;align-items:center;gap:7px}.settings select{max-width:200px;border:1px solid #d9e2f0;border-radius:8px;padding:8px;background:white}.settings .check{white-space:nowrap}.progress{height:7px;background:#e9eef7;border-radius:10px;overflow:hidden}.progress div{height:100%;background:#2470e8;width:0%;transition:width .15s}.hint,.muted{color:#7b879a;font-size:13px;line-height:1.6}.hint{margin-bottom:0}.tag{background:#eef4ff;color:#3767aa;border-radius:8px;padding:5px 9px;font-size:12px}.wordpanel h3{font-size:27px;margin:8px 0}.wordpanel #meaning{font-size:18px;color:#275eb3}.savedList{max-height:280px;overflow:auto}.savedItem{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #edf0f5;gap:8px}.savedItem strong{display:block}.savedItem small{color:#6b788d}.savedItem button{background:#fff0f0;color:#b44040}.export{margin-top:14px;width:100%}.tips p{font-size:13px;line-height:1.65}.editorArea{margin-top:15px}.editorArea label{display:block;font-size:13px;margin-bottom:8px}.editorArea textarea{width:100%;border:1px solid #ccd8e9;border-radius:10px;padding:12px;font:16px/1.5 inherit;resize:vertical}.editorArea button{margin-top:8px}footer{text-align:center;color:#8a96a9;font-size:12px;padding:18px 0 35px}@media(max-width:850px){.layout{grid-template-columns:1fr}.reader{min-height:220px;font-size:21px}.offline{display:none}}@media(max-width:500px){.shell{padding:0 12px}header{padding:16px 0}.intro{padding:22px}.panel{padding:15px}.panelhead{align-items:flex-start;flex-wrap:wrap}.reader{padding:13px;font-size:20px}.settings{flex-direction:column;align-items:stretch}.settings label{justify-content:space-between}.settings select{max-width:65%}.playbuttons{gap:7px}}
+
+/* Traducción flotante independiente de la reproducción */
+.translationTooltip{position:fixed;z-index:9999;max-width:min(290px,calc(100vw - 16px));min-width:0;padding:9px 13px;background:#142d54;color:white;border-radius:11px;box-shadow:0 8px 25px #12213b44;pointer-events:auto;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.translationTooltip strong{display:block;font-size:15px;margin-bottom:3px;color:#bcd9ff}
+.translationTooltip span{display:block}
+.translationTooltip[hidden]{display:none!important}
+@media(hover:hover){.token:hover{background:#dbe9ff;box-shadow:0 0 0 2px #dbe9ff}}
+
+.documentInfo{font-size:12px;color:#3c6598;background:#eef5ff;border-radius:8px;padding:9px 12px;margin:0 0 12px;overflow-wrap:anywhere}.actions #loadFile{white-space:nowrap}.editorArea .actions{margin-top:9px}.editorArea .actions button{margin-top:0}@media(max-width:500px){.panelhead .actions{width:100%}.panelhead .actions button{flex:1}}
+
+.reader.inlineEditing{white-space:pre-wrap;outline:2px solid #2167e9;outline-offset:2px;cursor:text;line-height:1.65;min-height:270px}.reader.inlineEditing:focus{box-shadow:0 0 0 4px #2167e922}.reader.inlineEditing::selection{background:#a9c9ff}
+
+.reader:not(.inlineEditing){cursor:text}.reader.inlineEditing{outline:2px solid #2167e9}
+
+.translationTooltip .tooltipActions{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap}
+.translationTooltip .tooltipAction{cursor:pointer;background:#2a5187;color:white;border:1px solid #6a88b4;border-radius:7px;padding:6px 9px;font:inherit;font-size:12px;line-height:1.2}
+.translationTooltip .tooltipAction:hover,.translationTooltip .tooltipAction:focus-visible{background:#3766a3;outline:2px solid #a9d1ff;outline-offset:1px}
+.translationTooltip .tooltipMeaning{font-weight:600}
+
+/* v2.3: ventana completa, con controles siempre visibles */
+.translationTooltip{min-width:190px;max-width:min(320px,calc(100vw - 16px));padding:12px 14px;overflow:visible;white-space:normal}
+.translationTooltip .tooltipActions{display:flex!important;visibility:visible!important;opacity:1!important;gap:8px;margin-top:11px;flex-wrap:nowrap}
+.translationTooltip .tooltipAction{display:inline-flex!important;align-items:center;justify-content:center;visibility:visible!important;opacity:1!important;white-space:nowrap;flex:1 1 auto;padding:9px 8px;min-height:36px;font-size:12px}
+.translationTooltip .tooltipMeaning{display:block;line-height:1.5}
+@media(max-width:360px){.translationTooltip .tooltipActions{flex-wrap:wrap}}
+
+/* v2.3.1: controles flotantes compactos, conservando áreas táctiles */
+.translationTooltip{min-width:0;max-width:min(250px,calc(100vw - 16px));padding:8px 10px;border-radius:10px;font-size:13px}
+.translationTooltip .tooltipMeaning{line-height:1.35}
+.translationTooltip .tooltipActions{gap:5px!important;margin-top:6px!important;flex-wrap:nowrap!important}
+.translationTooltip .tooltipAction{flex:0 1 auto!important;min-height:30px!important;padding:5px 7px!important;font-size:11px!important;line-height:1.15!important;border-radius:6px!important}
+@media(pointer:coarse){.translationTooltip .tooltipAction{min-height:38px!important;padding:7px 9px!important}}
+
+#dictionaryDialog{width:min(440px,90vw);box-sizing:border-box;border:0;border-radius:14px;padding:24px;color:#17243a;background:white}#dictionaryDialog::backdrop{background:#12213b99}#dialogMeaning{display:block;width:100%;box-sizing:border-box;padding:10px;margin:10px 0 16px;border:1px solid #a9b8cb;border-radius:8px}#modelStatus{font-size:12px}#dialogContext{overflow-wrap:anywhere}
+
+/* 2.4.2: traducción flotante sin controles y significado editable */
+.translationTooltip{pointer-events:none;min-width:0;width:max-content;padding:6px 10px;font-weight:600;white-space:normal}
+#meaning{display:block;width:100%;box-sizing:border-box;margin:6px 0 10px;padding:9px;border:1px solid #ccd8e9;border-radius:8px;background:white;font:inherit;color:#275eb3}
+
+/* 2.4.3: sin selección visual del texto en modo lectura; conservar karaoke. */
+.reader:not(.inlineEditing) .token{user-select:none;-webkit-user-select:none}
+.reader:not(.inlineEditing) .token:not(.active):hover,.reader:not(.inlineEditing) .token:not(.active):focus{background:transparent;box-shadow:none}
+.reader:not(.inlineEditing) .token.active:hover,.reader:not(.inlineEditing) .token.active:focus{background:#ffdc75;box-shadow:0 0 0 3px #ffdc7566}
+
+/* 2.4.4: edición explícita */
+.reader.inlineEditing{user-select:text;-webkit-user-select:text}
+button:disabled{opacity:.55;cursor:not-allowed}
+
+#definition > label, #definition > span {display:block;}
+#selectedWord {overflow-wrap:anywhere;}
+#definition #meaning {width:100%; padding:8px; border:1px solid #ccd8e9; border-radius:8px;}
+.reader:empty::before {content:"Pega un texto o carga un documento para comenzar."; color:#7b879a; font-size:16px;}
+
+/* PWA: controles táctiles y pantallas estrechas */
+@media(max-width:700px){.layout{display:block}.layout aside{margin-top:12px}.shell{padding:8px}.panel{min-width:0}.reader{max-height:55vh;overflow:auto}.settings,.actions,.playbar{flex-wrap:wrap}header{flex-wrap:wrap}select,input{max-width:100%}.savedList{max-height:250px}button{min-height:44px}.token{touch-action:manipulation}#definition{scroll-margin-top:12px}}
+@media(prefers-color-scheme:dark){html{color-scheme:dark}body{background:#111827;color:#e5e7eb}.panel,.reader,.editorArea{background:#1e293b;color:#e5e7eb}.muted,.hint{color:#b7c4d6}.token.active{color:#17243a}#meaning{background:#fff;color:#17243a}}
