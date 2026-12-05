@@ -1,4 +1,4 @@
-# English Karaoke Reader 4.0.0 — PWA
+# English Karaoke Reader 4.0.1 — PWA
 
 Aplicación de lectura en inglés con pronunciación y diccionario inglés-español editable. No requiere servidor Python, Flask, MarianMT ni una cuenta de pago. El diccionario inicial proviene de la versión 3.0.4. Los datos personales se guardan en IndexedDB del dispositivo, no en GitHub.
 
@@ -45,3 +45,13 @@ Si no aparece la instalación, comprueba HTTPS, manifest y service worker. Si no
 
 ## 9. Alcance de validación
 Se verificó sintaxis JavaScript, estructura del manifest y archivos del paquete. Pendientes pruebas reales de IndexedDB, instalación, audio y uso offline en Edge, Chrome Android y Safari iOS. No se ha publicado en GitHub. La interfaz conserva el diseño base de v3.0.4 con ajustes móviles y modo oscuro según el sistema.
+
+## Actualizar desde 4.0.0
+Antes de actualizar, exporta una copia JSON desde cada dispositivo. Extrae este ZIP sobre la carpeta del repositorio existente, conservando `.git`. Ejecuta `git add .`, `git commit -m "English Karaoke Reader v4.0.1"` y `git push`. Espera el despliegue en Actions. Abre la app con Internet; cierra y vuelve a abrir si es necesario. No borres los datos del sitio: se conserva el nombre y versión de IndexedDB.
+
+## Cambios 4.0.1
+- Tema claro, oscuro y automático; controles con contraste explícito.
+- Diseño móvil compacto. Tocar una palabra selecciona su traducción, sin mover la reproducción. El botón Leer desde aquí permite comenzar desde una palabra del texto seleccionada.
+- Aplicar cambios, cargar texto y detener reinician la posición; pausa conserva la posición. Se descartan eventos de voz de sesiones canceladas.
+- Caché nueva y recarga al activar la actualización. La pronunciación y sincronización dependen del motor de voz.
+- Prueba en celular: pega Hello people, escucha, edita y añade Today we learn English. Aplica cambios y pulsa Escuchar: debe comenzar en Hello. Toca English y guarda una traducción; pulsa Detener y Escuchar: debe comenzar en Hello. Comprueba los tres temas y el modo avión después de cargar la app.

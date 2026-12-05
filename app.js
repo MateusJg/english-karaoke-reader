@@ -1,10 +1,15 @@
 'use strict';
 const $=id=>document.getElementById(id);
+const isTouch=()=>matchMedia('(pointer: coarse)').matches;
+const readyHint=()=>isTouch()?'Toca una palabra para traducirla. Pulsa Escuchar para leer.':'Un clic reproduce o pausa; doble clic abre el diccionario.';
+$('theme').value=localStorage.getItem('ek_theme')||'auto';
+function applyTheme(){document.documentElement.dataset.theme=$('theme').value;localStorage.setItem('ek_theme',$('theme').value)}
+$('theme').onchange=applyTheme;applyTheme();
 
 // Traducciones: copia en memoria del único diccionario IndexedDB.
 
 const tooltip=document.createElement('div');
-tooltip.id='translationTooltip';tooltip.className='translationTooltip';tooltip.hidden=true;tooltip.dataset.version='4.0.0';
+tooltip.id='translationTooltip';tooltip.className='translationTooltip';tooltip.hidden=true;tooltip.dataset.version='4.0.1';
 tooltip.setAttribute('role','tooltip');document.body.append(tooltip);
 let hoveredToken=null,hoverSerial=0,tooltipHideTimer=null,hoveredIndex=-1,showTimer=null;
 function cancelShow(){clearTimeout(showTimer);showTimer=null}
@@ -35,11 +40,11 @@ let clickTimer=null, pausedWordIndex=null, spokenWordIndex=null;
 let saved=Object.create(null);
 const speechSupported=('speechSynthesis' in window)&&('SpeechSynthesisUtterance' in window);
 function tokenize(){words=[];sentences=[];const re=/\p{L}+(?:['’]\p{L}+)?|[^\p{L}]+/gu;let match,s=0;while((match=re.exec(text))!==null){if(/^\p{L}/u.test(match[0]))words.push({word:match[0],start:match.index,end:match.index+match[0].length,sentence:s});if(/[.!?]/.test(match[0]))s+= (match[0].match(/[.!?]+/g)||[]).length}const sr=/[^.!?]+(?:[.!?]+|$)/g;while((match=sr.exec(text))!==null){if(match[0].trim())sentences.push({start:match.index,end:match.index+match[0].length,text:match[0]})}if(!sentences.length)sentences=[{start:0,end:text.length,text}];words.forEach(w=>w.sentence=Math.max(0,sentences.findIndex(x=>w.start>=x.start&&w.start<x.end)))}
-function render(){hideTooltip();selectedIndex=-1;selected='';selectionSerial++;editingMeaning=false;$('definition').hidden=true;$('wordHint').hidden=false;tokenize();const root=$('reader');root.replaceChildren();let pos=0;words.forEach((w,i)=>{root.append(document.createTextNode(text.slice(pos,w.start)));const span=document.createElement('span');span.className='token';span.textContent=w.word;span.tabIndex=0;span.dataset.i=i;span.addEventListener('mouseenter',()=>queueTooltip(span,i));span.addEventListener('mouseleave',scheduleTooltipHide);span.addEventListener('click',e=>{if(e.altKey)return;if(matchMedia('(pointer: coarse)').matches){showTooltip(span,i);selectWord(i);return;}clearTimeout(clickTimer);clickTimer=null;if(e.detail>1)return;clickTimer=setTimeout(()=>{clickTimer=null;if(!span.isConnected)return;if(playing){pauseAtWord(i)}else{playFromWord(i)}},500)});span.addEventListener('dblclick',e=>{if(e.altKey)return;e.preventDefault();clearTimeout(clickTimer);clickTimer=null;window.getSelection()?.removeAllRanges();hideTooltip();selectWord(i);const serial=selectionSerial;const field=$('meaning');field.focus({preventScroll:true});field.select();});span.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();span.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));}});span.addEventListener('focus',()=>{if(!span.matches(':hover'))showTooltip(span,i)});span.addEventListener('blur',scheduleTooltipHide);root.append(span);pos=w.end});root.append(document.createTextNode(text.slice(pos)));$('source').value=text;highlightSentence();}
+function render(){hideTooltip();selectedIndex=-1;selected='';selectionSerial++;editingMeaning=false;$('definition').hidden=true;$('wordHint').hidden=false;tokenize();const root=$('reader');root.replaceChildren();let pos=0;words.forEach((w,i)=>{root.append(document.createTextNode(text.slice(pos,w.start)));const span=document.createElement('span');span.className='token';span.textContent=w.word;span.tabIndex=0;span.dataset.i=i;span.addEventListener('mouseenter',()=>queueTooltip(span,i));span.addEventListener('mouseleave',scheduleTooltipHide);span.addEventListener('click',e=>{if(e.altKey||editingInline)return;if(isTouch()){showTooltip(span,i);selectWord(i);return;}clearTimeout(clickTimer);clickTimer=null;if(e.detail>1)return;clickTimer=setTimeout(()=>{clickTimer=null;if(!span.isConnected)return;if(playing){pauseAtWord(i)}else{playFromWord(i)}},500)});span.addEventListener('dblclick',e=>{if(e.altKey||editingInline||isTouch())return;e.preventDefault();clearTimeout(clickTimer);clickTimer=null;window.getSelection()?.removeAllRanges();hideTooltip();selectWord(i);const serial=selectionSerial;const field=$('meaning');field.focus({preventScroll:true});field.select();});span.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();span.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));}});span.addEventListener('focus',()=>{if(!span.matches(':hover'))showTooltip(span,i)});span.addEventListener('blur',scheduleTooltipHide);root.append(span);pos=w.end});root.append(document.createTextNode(text.slice(pos)));$('source').value=text;highlightSentence();}
 function highlightSentence(){document.querySelectorAll('.token').forEach(el=>el.classList.toggle('sentence',words[+el.dataset.i].sentence===currentSentence))}
 function highlightWord(i){document.querySelectorAll('.token.active').forEach(el=>el.classList.remove('active'));if(i<0)return;const el=document.querySelector(`.token[data-i="${i}"]`);if(el){el.classList.add('active');el.scrollIntoView({block:'nearest',behavior:'instant'})}}
-function selectWord(i){const w=words[i];if(w)openWord(w.word)}
-function openWord(w){selected=normalize(w);editingMeaning=false;$('wordHint').hidden=true;$('definition').hidden=false;$('selectedWord').textContent=w;updateMeaningPanel(selected);$('saveWord').textContent='Guardar';if(!matchMedia('(pointer: coarse)').matches)$('meaning').focus()}
+function selectWord(i){const w=words[i];if(w){openWord(w.word);selectedIndex=i}}
+function openWord(w){selectedIndex=-1;selected=normalize(w);editingMeaning=false;$('wordHint').hidden=true;$('definition').hidden=false;$('selectedWord').textContent=w;updateMeaningPanel(selected);$('saveWord').textContent='Guardar';if(!matchMedia('(pointer: coarse)').matches)$('meaning').focus()}
 $('meaning').oninput=()=>{editingMeaning=true};
 async function api(path,method='GET',data){return localAPI(path,method,data)}
 async function reload(){saved=Object.assign(Object.create(null),await api('dictionary'));renderSaved();$('modelStatus').textContent='IndexedDB local · conectado';if(hoveredToken){tooltip.textContent=displayMeaning(hoveredIndex)||words[hoveredIndex].word;placeTooltip(hoveredToken)}}
@@ -54,7 +59,8 @@ $('syncOffset').oninput=()=>{updateOffsetLabel();localStorage.setItem(offsetKey(
 let karaokeTimer=null;
 function clearKaraoke(){clearTimeout(karaokeTimer);karaokeTimer=null;}
 function stop(){clearKaraoke();clearTimeout(clickTimer);clickTimer=null;pausedWordIndex=null;spokenWordIndex=null;runId++;if(speechSupported)speechSynthesis.cancel();playing=false;$('play').textContent='▶ Escuchar';highlightWord(-1)}
-function speak(textToSay,onEnd,onBoundary,onStart){if(!speechSupported){$('status').textContent='Este navegador no admite lectura por voz. Usa Edge o Chrome.';return}const u=new SpeechSynthesisUtterance(textToSay);u.lang='en-US';u.rate=Number($('rate').value);const v=voices[Number($('voice').value)];if(v)u.voice=v;const speechRun=runId;u.onstart=()=>{if(speechRun===runId&&onStart)onStart()};u.onboundary=e=>{if(speechRun===runId&&(e.name==='word'||!e.name)&&onBoundary)onBoundary(e.charIndex,e.elapsedTime)};u.onend=onEnd;u.onerror=e=>{if(speechRun===runId&&e.error!=='canceled'&&e.error!=='interrupted'){$('status').textContent='La voz no pudo reproducirse: '+e.error;stop()}};utterance=u;speechSynthesis.speak(u)}
+function resetReading(){stop();currentSentence=0;highlightSentence();$('bar').style.width='0%';}
+function speak(textToSay,onEnd,onBoundary,onStart){if(!speechSupported){$('status').textContent='Este navegador no admite lectura por voz. Usa Edge o Chrome.';return}const u=new SpeechSynthesisUtterance(textToSay);u.lang='en-US';u.rate=Number($('rate').value);const v=voices[Number($('voice').value)];if(v)u.voice=v;const speechRun=runId;u.onstart=()=>{if(speechRun===runId&&onStart)onStart()};u.onboundary=e=>{if(speechRun===runId&&(e.name==='word'||!e.name)&&onBoundary)onBoundary(e.charIndex,e.elapsedTime)};u.onend=()=>{if(speechRun===runId&&onEnd)onEnd()};u.onerror=e=>{if(speechRun===runId&&e.error!=='canceled'&&e.error!=='interrupted'){$('status').textContent='La voz no pudo reproducirse: '+e.error;stop()}};utterance=u;speechSynthesis.speak(u)}
 function playFromWord(i){
  if(!speechSupported){$('status').textContent='La lectura en voz alta no está disponible en este navegador.';return}
  if(!words[i])return;
@@ -67,7 +73,7 @@ function pauseAtWord(i){
  // Cancelar la voz evita que continúe en segundo plano; el siguiente clic elige un nuevo inicio.
  runId++;if(speechSupported)speechSynthesis.cancel();playing=false;
  pausedWordIndex=i;spokenWordIndex=null;currentSentence=words[i].sentence;
- $('play').textContent='▶ Escuchar';$('status').textContent='En pausa. Haz clic en una palabra para continuar desde allí.';
+ $('play').textContent='▶ Escuchar';$('status').textContent=isTouch()?'En pausa. Pulsa Escuchar para continuar.':'En pausa. Pulsa Escuchar o haz clic en una palabra.';
  highlightSentence();highlightWord(i);
  $('bar').style.width=(100*words[i].start/Math.max(1,text.length))+'%';
 }
@@ -105,7 +111,7 @@ function playSentence(startAt=null){
   clearKaraoke();
   if($('loop').checked){playSentence()}
   else if(currentSentence<sentences.length-1){currentSentence++;playSentence()}
-  else{stop();$('bar').style.width='100%';$('status').textContent='Lectura finalizada.'}
+  else{resetReading();$('bar').style.width='100%';$('status').textContent='Lectura finalizada.'}
  }
  if($('syncMode').value==='word'&&localWords.length){
   $('status').textContent='Modo sincronizado · oración '+(currentSentence+1)+' de '+sentences.length;
@@ -139,8 +145,8 @@ function playSentence(startAt=null){
   lastBoundary=n;anchor=n;anchorTime=eventTime;scheduleFallback();
  },()=>{if(token===runId){startedAt=anchorTime=performance.now();showPosition(0);scheduleFallback()}});
 }
-$('play').onclick=()=>{if(!speechSupported)return;if(playing){pauseAtWord(spokenWordIndex??words.findIndex(w=>w.sentence===currentSentence))}else if(pausedWordIndex!==null){playFromWord(pausedWordIndex)}else playSentence()};$('stop').onclick=()=>{stop();$('status').textContent='Reproducción detenida.'};$('prev').onclick=()=>{currentSentence=Math.max(0,currentSentence-1);playSentence()};$('next').onclick=()=>{currentSentence=Math.min(sentences.length-1,currentSentence+1);playSentence()};function restartAtCurrent(){if(playing)playSentence(words[spokenWordIndex]?.start??null)}$('rate').onchange=()=>{loadOffset();restartAtCurrent()};$('voice').onchange=()=>{loadOffset();restartAtCurrent()};$('syncMode').onchange=restartAtCurrent;$('edit').onclick=()=>{const area=$('editorArea');area.hidden=!area.hidden;if(!area.hidden){$('source').value='';$('source').focus()}};$('apply').onclick=()=>{const val=$('source').value.trim();if(!val)return alert('Escribe un texto primero.');stop();text=val;currentSentence=0;localStorage.setItem('ek_text',text);render();$('editorArea').hidden=true;$('bar').style.width='0%'};$('saveWord').onclick=()=>operation(async()=>{const w=selected,m=$('meaning').value.trim();if(!w||!m)throw Error('Completa palabra y significado');await api('word','PUT',{word:w,meaning:m});await reload();if(selected===w){$('meaningSource').textContent='Traducción guardada';$('saveWord').textContent='✓ Guardada'}});$('speakWord').onclick=()=>{if(!selected)return;stop();speak(selected,()=>{},null)};$('export').onclick=()=>{const lines=[['English','Español'],...Object.entries(saved)];const csv='\ufeff'+lines.map(row=>row.map(x=>'"'+String(x).replace(/^[\s]*[=+@-]/,m=>"'"+m).replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='diccionario_ingles.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
-if(speechSupported){loadVoices();speechSynthesis.onvoiceschanged=()=>{loadVoices();loadOffset()}}else{$('play').disabled=true;$('speakWord').disabled=true}loadOffset();render();renderSaved();
+$('play').onclick=()=>{if(!speechSupported||editingInline||!words.length)return;if(playing){pauseAtWord(spokenWordIndex??words.findIndex(w=>w.sentence===currentSentence))}else if(pausedWordIndex!==null){playFromWord(pausedWordIndex)}else playSentence()};$('stop').onclick=()=>{resetReading();$('status').textContent='Reproducción detenida.'};$('prev').onclick=()=>{currentSentence=Math.max(0,currentSentence-1);playSentence()};$('next').onclick=()=>{currentSentence=Math.min(sentences.length-1,currentSentence+1);playSentence()};function restartAtCurrent(){if(playing)playSentence(words[spokenWordIndex]?.start??null)}$('rate').onchange=()=>{loadOffset();restartAtCurrent()};$('voice').onchange=()=>{loadOffset();restartAtCurrent()};$('syncMode').onchange=restartAtCurrent;$('edit').onclick=()=>{const area=$('editorArea');area.hidden=!area.hidden;if(!area.hidden){$('source').value='';$('source').focus()}};$('apply').onclick=()=>{const val=$('source').value.trim();if(!val)return alert('Escribe un texto primero.');stop();text=val;currentSentence=0;localStorage.setItem('ek_text',text);render();$('editorArea').hidden=true;$('bar').style.width='0%'};$('saveWord').onclick=()=>operation(async()=>{const w=selected,m=$('meaning').value.trim();if(!w||!m)throw Error('Completa palabra y significado');await api('word','PUT',{word:w,meaning:m});await reload();if(selected===w){$('meaningSource').textContent='Traducción guardada';$('saveWord').textContent='✓ Guardada'}});$('speakWord').onclick=()=>{if(!selected||editingInline)return;const resume=playing?spokenWordIndex:pausedWordIndex;stop();pausedWordIndex=resume;speak(selected,()=>{},null)};$('readFromWord').onclick=()=>{if(!editingInline&&selectedIndex>=0)playFromWord(selectedIndex)};$('export').onclick=()=>{const lines=[['English','Español'],...Object.entries(saved)];const csv='\ufeff'+lines.map(row=>row.map(x=>'"'+String(x).replace(/^[\s]*[=+@-]/,m=>"'"+m).replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='diccionario_ingles.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+if(speechSupported){loadVoices();speechSynthesis.onvoiceschanged=()=>{loadVoices();loadOffset()}}else{$('play').disabled=true;$('speakWord').disabled=true}loadOffset();render();renderSaved();$('status').textContent=readyHint();
 
 // Versión 1.5: importar documentos locales sin subirlos a ningún servidor.
 const MAX_FILE_BYTES=12*1024*1024;
@@ -243,7 +249,7 @@ function importText(value,name){
  render();$('bar').style.width='0%';$('editorArea').hidden=true;
  $('documentInfo').hidden=false;
  $('documentInfo').textContent='📄 '+name+(clipped?' · Texto limitado a 25.000 caracteres para mantener una lectura fluida.':'');
- $('status').textContent='Documento cargado. Haz clic en una palabra o pulsa Escuchar.';
+ $('status').textContent='Documento cargado. Pulsa Escuchar para comenzar desde el principio.';
 }
 $('loadFile').onclick=()=>$('fileInput').click();
 $('fileInput').addEventListener('change',async event=>{
@@ -272,7 +278,7 @@ function setEditControls(active){
  button.classList.toggle('primary',active);
  button.classList.toggle('subtle',!active);
  if(active){
-  for(const id of ['edit','loadFile','fileInput','apply','pasteClipboard','prev','play','stop','next','rate','voice','syncMode','syncOffset','loop','speakWord']){
+  for(const id of ['edit','loadFile','fileInput','apply','pasteClipboard','prev','play','stop','next','rate','voice','syncMode','syncOffset','loop','speakWord','readFromWord']){
    const el=$(id);editDisabled.set(el,el.disabled);el.disabled=true;
   }
  }else{for(const [el,disabled] of editDisabled)el.disabled=disabled;editDisabled.clear();}
@@ -292,10 +298,10 @@ function finishInlineEdit(){
  const next=readerEl.innerText.replace(/\r/g,'').trim();
  if(!next){alert('El texto está vacío. Escribe o pega contenido antes de aplicar.');readerEl.focus();return;}
  if(next.length>MAX_TEXT_CHARS){alert('Máximo 25.000 caracteres.');readerEl.focus();return;}
- stop();text=next;editingInline=false;readerEl.contentEditable='false';readerEl.classList.remove('inlineEditing');
+ stop();readerEl.blur();window.getSelection()?.removeAllRanges();text=next;editingInline=false;readerEl.contentEditable='false';readerEl.classList.remove('inlineEditing');
  currentSentence=0;
  try{localStorage.setItem('ek_text',text)}catch{}
- setEditControls(false);render();$('bar').style.width='0%';$('status').textContent='Cambios aplicados. Puedes reproducir desde cualquier palabra.';
+ setEditControls(false);render();resetReading();$('status').textContent='Cambios aplicados. Pulsa Escuchar para leer desde el principio.';
 }
 $('editText').onclick=()=>{if(editingInline)finishInlineEdit();else beginInlineEdit();};
 // PDF local: extractor ligero de flujos de texto (no OCR). Admite flujos FlateDecode,
