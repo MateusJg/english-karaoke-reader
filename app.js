@@ -9,7 +9,7 @@ $('theme').onchange=applyTheme;applyTheme();
 // Traducciones: copia en memoria del único diccionario IndexedDB.
 
 const tooltip=document.createElement('div');
-tooltip.id='translationTooltip';tooltip.className='translationTooltip';tooltip.hidden=true;tooltip.dataset.version='4.0.1';
+tooltip.id='translationTooltip';tooltip.className='translationTooltip';tooltip.hidden=true;tooltip.dataset.version='4.0.2';
 tooltip.setAttribute('role','tooltip');document.body.append(tooltip);
 let hoveredToken=null,hoverSerial=0,tooltipHideTimer=null,hoveredIndex=-1,showTimer=null;
 function cancelShow(){clearTimeout(showTimer);showTimer=null}
@@ -42,7 +42,7 @@ const speechSupported=('speechSynthesis' in window)&&('SpeechSynthesisUtterance'
 function tokenize(){words=[];sentences=[];const re=/\p{L}+(?:['’]\p{L}+)?|[^\p{L}]+/gu;let match,s=0;while((match=re.exec(text))!==null){if(/^\p{L}/u.test(match[0]))words.push({word:match[0],start:match.index,end:match.index+match[0].length,sentence:s});if(/[.!?]/.test(match[0]))s+= (match[0].match(/[.!?]+/g)||[]).length}const sr=/[^.!?]+(?:[.!?]+|$)/g;while((match=sr.exec(text))!==null){if(match[0].trim())sentences.push({start:match.index,end:match.index+match[0].length,text:match[0]})}if(!sentences.length)sentences=[{start:0,end:text.length,text}];words.forEach(w=>w.sentence=Math.max(0,sentences.findIndex(x=>w.start>=x.start&&w.start<x.end)))}
 function render(){hideTooltip();selectedIndex=-1;selected='';selectionSerial++;editingMeaning=false;$('definition').hidden=true;$('wordHint').hidden=false;tokenize();const root=$('reader');root.replaceChildren();let pos=0;words.forEach((w,i)=>{root.append(document.createTextNode(text.slice(pos,w.start)));const span=document.createElement('span');span.className='token';span.textContent=w.word;span.tabIndex=0;span.dataset.i=i;span.addEventListener('mouseenter',()=>queueTooltip(span,i));span.addEventListener('mouseleave',scheduleTooltipHide);span.addEventListener('click',e=>{if(e.altKey||editingInline)return;if(isTouch()){showTooltip(span,i);selectWord(i);return;}clearTimeout(clickTimer);clickTimer=null;if(e.detail>1)return;clickTimer=setTimeout(()=>{clickTimer=null;if(!span.isConnected)return;if(playing){pauseAtWord(i)}else{playFromWord(i)}},500)});span.addEventListener('dblclick',e=>{if(e.altKey||editingInline||isTouch())return;e.preventDefault();clearTimeout(clickTimer);clickTimer=null;window.getSelection()?.removeAllRanges();hideTooltip();selectWord(i);const serial=selectionSerial;const field=$('meaning');field.focus({preventScroll:true});field.select();});span.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();span.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));}});span.addEventListener('focus',()=>{if(!span.matches(':hover'))showTooltip(span,i)});span.addEventListener('blur',scheduleTooltipHide);root.append(span);pos=w.end});root.append(document.createTextNode(text.slice(pos)));$('source').value=text;highlightSentence();}
 function highlightSentence(){document.querySelectorAll('.token').forEach(el=>el.classList.toggle('sentence',words[+el.dataset.i].sentence===currentSentence))}
-function highlightWord(i){document.querySelectorAll('.token.active').forEach(el=>el.classList.remove('active'));if(i<0)return;const el=document.querySelector(`.token[data-i="${i}"]`);if(el){el.classList.add('active');el.scrollIntoView({block:'nearest',behavior:'instant'})}}
+function highlightWord(i){document.querySelectorAll('.token.active').forEach(el=>el.classList.remove('active'));if(i<0)return;const el=document.querySelector(`.token[data-i="${i}"]`);if(el){el.classList.add('active');el.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'})}}
 function selectWord(i){const w=words[i];if(w){openWord(w.word);selectedIndex=i}}
 function openWord(w){selectedIndex=-1;selected=normalize(w);editingMeaning=false;$('wordHint').hidden=true;$('definition').hidden=false;$('selectedWord').textContent=w;updateMeaningPanel(selected);$('saveWord').textContent='Guardar';if(!matchMedia('(pointer: coarse)').matches)$('meaning').focus()}
 $('meaning').oninput=()=>{editingMeaning=true};
@@ -53,7 +53,7 @@ function renderSaved(){const root=$('savedList');root.replaceChildren();const q=
 $('searchDict').oninput=renderSaved;
 function loadVoices(){if(!speechSupported)return;voices=speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith('en'));const select=$('voice'),old=select.value;select.replaceChildren();voices.forEach((v,i)=>{const opt=document.createElement('option');opt.value=String(i);opt.textContent=v.name+' ('+v.lang+')';select.append(opt)});if(voices.length)select.value=voices.some((v,i)=>String(i)===old)?old:'0';else{const opt=document.createElement('option');opt.textContent='Voz predeterminada';opt.value='';select.append(opt)}}
 function offsetKey(){return 'ek_sync_offset:'+ (voices[Number($('voice').value)]?.voiceURI||'default')+':'+$('rate').value;}
-function loadOffset(){const n=Number(localStorage.getItem(offsetKey())??150);$('syncOffset').value=Number.isFinite(n)?n:150;updateOffsetLabel();}
+function loadOffset(){const n=Number(localStorage.getItem(offsetKey())??0);$('syncOffset').value=Number.isFinite(n)?n:0;updateOffsetLabel();}
 function updateOffsetLabel(){$('offsetValue').textContent=($('syncOffset').value>0?'+':'')+$('syncOffset').value+' ms';}
 $('syncOffset').oninput=()=>{updateOffsetLabel();localStorage.setItem(offsetKey(),$('syncOffset').value);};
 let karaokeTimer=null;
@@ -88,23 +88,32 @@ function playSentence(startAt=null){
  const localWords=words.map((w,i)=>({...w,i})).filter(w=>w.start>=start&&w.start<s.end);
  if(localWords.length){spokenWordIndex=localWords[0].i;}
  $('bar').style.width=(100*start/Math.max(1,text.length))+'%';
- let position=0, anchor=0, anchorTime=0, scale=1, lastBoundary=0, startedAt=0;
+ let position=-1, anchor=0, anchorTime=0, scale=1, lastBoundary=-1, startedAt=null;
  const rate=Number($('rate').value)||0.7;
- const weights=localWords.map((w,n)=>(Math.max(150,100+w.word.length*30)+(/[,:;.!?]/.test(text.slice(w.end,localWords[n+1]?.start??s.end))?130:0))/rate);
+ const weights=localWords.map((w,n)=>(Math.max(180,125+w.word.length*32)+(/[,:;.!?]/.test(text.slice(w.end,localWords[n+1]?.start??s.end))?130:0))/rate);
  const offsets=[0];weights.forEach(w=>offsets.push(offsets.at(-1)+w));
  function showPosition(n){
-  position=n;const w=localWords[n];if(!w)return;
-  spokenWordIndex=w.i;highlightWord(w.i);
+  const w=localWords[n];if(!w||n===position)return;
+  position=n;spokenWordIndex=w.i;highlightWord(w.i);
   $('bar').style.width=(100*w.start/Math.max(1,text.length))+'%';
+ }
+ function beginClock(){
+  if(startedAt!==null)return;
+  startedAt=anchorTime=performance.now();
  }
  function scheduleFallback(){
   clearKaraoke();if(token!==runId||!playing||!localWords.length)return;
-  const lead=Number($('syncOffset').value)||0;
-  const elapsed=performance.now()-anchorTime+lead;
-  let n=anchor;
-  while(n+1<localWords.length && (offsets[n+1]-offsets[anchor])*scale<=elapsed)n++;
-  if(n!==position)showPosition(n);
-  karaokeTimer=setTimeout(scheduleFallback,25);
+  // Some mobile engines omit onstart and onboundary. Poll the engine independently.
+  if(startedAt===null&&speechSynthesis.speaking&&!speechSynthesis.pending)beginClock();
+  if(startedAt!==null){
+   const lead=Number($('syncOffset').value)||0;
+   const elapsed=performance.now()-anchorTime+lead;
+   let n=anchor;
+   while(n+1<localWords.length&&(offsets[n+1]-offsets[anchor])*scale<=elapsed)n++;
+   // Advance at most one token per tick; never rewind on a late event.
+   if(n>position)showPosition(position+1);
+  }
+  karaokeTimer=setTimeout(scheduleFallback,40);
  }
  function finishSentence(){
   if(token!==runId)return;
@@ -121,29 +130,30 @@ function playSentence(startAt=null){
    const w=localWords[n];
    const end=localWords[n+1]?.start??s.end;
    const segment=text.slice(w.start,end).trim();
-   let started=false;
+   showPosition(n);
    speak(segment,()=>{
     if(token!==runId||!playing)return;
-    if(!started)showPosition(n);
     karaokeTimer=setTimeout(()=>nextWord(n+1),0);
-   },()=>{if(token===runId&&!started){started=true;showPosition(n)}},()=>{
-    if(token===runId){started=true;showPosition(n)}
-   });
+   },null,null);
   }
   nextWord(0);return;
  }
- speak(spokenText,finishSentence,(charIndex,elapsedTime)=>{
-  if(token!==runId||!playing)return;
+ showPosition(0);
+ speak(spokenText,finishSentence,(charIndex)=>{
+  if(token!==runId||!playing||!Number.isFinite(charIndex))return;
   const abs=start+charIndex;
-  let n=localWords.findIndex(w=>abs>=w.start&&abs<w.end);
-  if(n<0)n=localWords.findIndex(w=>w.start>=abs);
+  const n=localWords.findIndex(w=>abs>=w.start&&abs<w.end);
   if(n<0||n<=lastBoundary)return;
+  beginClock();
   const now=performance.now();
-  const eventTime=Number.isFinite(elapsedTime)&&elapsedTime>0?Math.min(now,startedAt+elapsedTime*1000):now;
-  const measured=(eventTime-anchorTime)/(offsets[n]-offsets[anchor]);
-  if(Number.isFinite(measured)&&measured>0.25&&measured<3)scale=0.65*scale+0.35*measured;
-  lastBoundary=n;anchor=n;anchorTime=eventTime;scheduleFallback();
- },()=>{if(token===runId){startedAt=anchorTime=performance.now();showPosition(0);scheduleFallback()}});
+  if(n>anchor){
+   const measured=(now-anchorTime)/(offsets[n]-offsets[anchor]);
+   if(measured>0.35&&measured<2.5)scale=0.7*scale+0.3*measured;
+  }
+  lastBoundary=n;anchor=n;anchorTime=now;
+  if(n>position)showPosition(n);
+ },()=>{if(token===runId)beginClock()});
+ if(token===runId&&playing)scheduleFallback();
 }
 $('play').onclick=()=>{if(!speechSupported||editingInline||!words.length)return;if(playing){pauseAtWord(spokenWordIndex??words.findIndex(w=>w.sentence===currentSentence))}else if(pausedWordIndex!==null){playFromWord(pausedWordIndex)}else playSentence()};$('stop').onclick=()=>{resetReading();$('status').textContent='Reproducción detenida.'};$('prev').onclick=()=>{currentSentence=Math.max(0,currentSentence-1);playSentence()};$('next').onclick=()=>{currentSentence=Math.min(sentences.length-1,currentSentence+1);playSentence()};function restartAtCurrent(){if(playing)playSentence(words[spokenWordIndex]?.start??null)}$('rate').onchange=()=>{loadOffset();restartAtCurrent()};$('voice').onchange=()=>{loadOffset();restartAtCurrent()};$('syncMode').onchange=restartAtCurrent;$('edit').onclick=()=>{const area=$('editorArea');area.hidden=!area.hidden;if(!area.hidden){$('source').value='';$('source').focus()}};$('apply').onclick=()=>{const val=$('source').value.trim();if(!val)return alert('Escribe un texto primero.');stop();text=val;currentSentence=0;localStorage.setItem('ek_text',text);render();$('editorArea').hidden=true;$('bar').style.width='0%'};$('saveWord').onclick=()=>operation(async()=>{const w=selected,m=$('meaning').value.trim();if(!w||!m)throw Error('Completa palabra y significado');await api('word','PUT',{word:w,meaning:m});await reload();if(selected===w){$('meaningSource').textContent='Traducción guardada';$('saveWord').textContent='✓ Guardada'}});$('speakWord').onclick=()=>{if(!selected||editingInline)return;const resume=playing?spokenWordIndex:pausedWordIndex;stop();pausedWordIndex=resume;speak(selected,()=>{},null)};$('readFromWord').onclick=()=>{if(!editingInline&&selectedIndex>=0)playFromWord(selectedIndex)};$('export').onclick=()=>{const lines=[['English','Español'],...Object.entries(saved)];const csv='\ufeff'+lines.map(row=>row.map(x=>'"'+String(x).replace(/^[\s]*[=+@-]/,m=>"'"+m).replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='diccionario_ingles.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 if(speechSupported){loadVoices();speechSynthesis.onvoiceschanged=()=>{loadVoices();loadOffset()}}else{$('play').disabled=true;$('speakWord').disabled=true}loadOffset();render();renderSaved();$('status').textContent=readyHint();
