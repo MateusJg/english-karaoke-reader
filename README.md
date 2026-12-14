@@ -1,4 +1,4 @@
-# English Karaoke Reader 4.0.2 — PWA
+# English Karaoke Reader 4.0.3 — PWA
 
 Aplicación de lectura en inglés con pronunciación y diccionario inglés-español editable. No requiere servidor Python, Flask, MarianMT ni una cuenta de pago. El diccionario inicial proviene de la versión 3.0.4. Los datos personales se guardan en IndexedDB del dispositivo, no en GitHub.
 
@@ -31,7 +31,7 @@ Si ya tienes Python, abre una terminal en la carpeta y ejecuta `py -m http.serve
 - Pronunciar permite escuchar la palabra seleccionada.
 
 ## 5. Karaoke y voces
-Modo Natural mejorado: lee oraciones completas. Modo Sincronizado: pronuncia palabras por separado, con posibles pausas. Ajuste karaoke positivo adelanta el resaltado, negativo lo retrasa; empieza con 0 ms y 0.7×. Se guarda por voz y velocidad. La precisión depende de los eventos del motor de voz; no se garantiza sincronización exacta. Descarga una voz inglesa sin conexión desde los ajustes de voz del sistema (Android: texto a voz; iOS: contenido leído; Windows: voz/idioma). Algunas voces requieren Internet y pueden no aparecer en el navegador. Prueba en modo avión.
+Modo Natural adaptativo: lee oraciones completas. Modo Sincronizado: pronuncia palabras por separado, con posibles pausas. Ajuste karaoke positivo adelanta el resaltado, negativo lo retrasa; empieza con 0 ms y 0.7×. Se guarda por voz y velocidad. La precisión depende de los eventos del motor de voz; no se garantiza sincronización exacta. Descarga una voz inglesa sin conexión desde los ajustes de voz del sistema (Android: texto a voz; iOS: contenido leído; Windows: voz/idioma). Algunas voces requieren Internet y pueden no aparecer en el navegador. Prueba en modo avión.
 
 ## 6. Migrar y respaldar diccionario
 En v3.0.4 abre la aplicación y pulsa Copia de seguridad JSON. Transfiere el archivo al dispositivo. En v4, elige modo de importación y selecciona Importar copia JSON. Combinar conserva traducciones existentes; Actualizar sobrescribe coincidencias; Reemplazar borra el diccionario actual previa confirmación. Para migrar tus correcciones antiguas elige Actualizar. No se importa directamente diccionario.db.
@@ -46,10 +46,10 @@ Sube los archivos nuevos al mismo repositorio y ruta. Para futuras versiones cam
 Si no aparece la instalación, comprueba HTTPS, manifest y service worker. Si no hay traducciones, verifica que el JSON inicial esté publicado y que IndexedDB esté permitido. Si no hay voz, selecciona una voz inglesa instalada. Si falla la carga offline, vuelve a abrir con conexión y recarga. No uses navegación privada para guardar vocabulario.
 
 ## 9. Alcance de validación
-Se verificaron la sintaxis JavaScript, el manifest, la actualización 4.0.1 → 4.0.2 en Chromium con IndexedDB real y datos de prueba, el funcionamiento offline y el resaltado, pausa, reanudación y edición con un motor de voz simulado (incluido sin eventos de inicio o palabra). Quedan pendientes pruebas del audio real e instalación en Edge, Chrome Android y Safari iOS. La interfaz conserva el diseño base de v3.0.4 con ajustes móviles y modo oscuro según el sistema.
+Se verificaron la sintaxis JavaScript, el manifest, la actualización 4.0.2 → 4.0.3 con IndexedDB real y datos de prueba, la conservación del texto y diccionario, el reinicio del ajuste a 0 ms, la calibración adaptativa, la prioridad de los eventos de palabra, la pausa y reanudación y el uso offline en Chromium con motor de voz simulado. Quedan pendientes pruebas del audio real e instalación en Edge, Chrome Android y Safari iOS. La interfaz conserva el diseño base de v3.0.4 con ajustes móviles y modo oscuro según el sistema.
 
-## Actualizar desde 4.0.0 o 4.0.1
-Antes de actualizar, exporta una copia JSON desde cada dispositivo. Extrae este ZIP sobre la carpeta del repositorio existente, conservando `.git`. Ejecuta `git add .`, `git commit -m "English Karaoke Reader v4.0.2"` y `git push`. Espera el despliegue en Actions. Abre la app con Internet; cierra y vuelve a abrir si es necesario. No borres los datos del sitio: se conserva el nombre y versión de IndexedDB.
+## Actualizar desde 4.0.0, 4.0.1 o 4.0.2
+Antes de actualizar, exporta una copia JSON desde cada dispositivo. Extrae este ZIP sobre la carpeta del repositorio existente, conservando `.git`. Ejecuta `git add .`, `git commit -m "English Karaoke Reader v4.0.3"` y `git push`. Espera el despliegue en Actions. Abre la app con Internet; cierra y vuelve a abrir si es necesario. No borres los datos del sitio: se conserva el nombre y versión de IndexedDB.
 
 ## Cambios 4.0.1
 - Tema claro, oscuro y automático; controles con contraste explícito.
@@ -65,3 +65,13 @@ Antes de actualizar, exporta una copia JSON desde cada dispositivo. Extrae este 
 - Ajuste inicial 0 ms para nuevas configuraciones; se conservan ajustes guardados. Si el resaltado se adelanta, reduce el ajuste.
 - La estimación no garantiza sincronía exacta cuando el motor no proporciona eventos. Si falla el modo natural, prueba Sincronizado.
 - Prueba en móvil con varias oraciones, pausa, reanudación y edición. No borres datos del sitio.
+
+## Correcciones 4.0.3
+- Prioridad a los eventos reales de palabra, incluso si corrigen una estimación adelantada.
+- Espera de arranque conservadora si falta onstart; estimación inicial más lenta y ponderada por sílabas y puntuación.
+- Calibración persistente por voz y velocidad a partir de la duración de las oraciones.
+- El temporizador no compite con eventos frecuentes; vuelve a estimar si dejan de llegar.
+- Ajuste manual reiniciado a 0 ms (clave nueva); afecta solo la estimación. Diccionario y textos conservados.
+- Sin eventos de palabra, la sincronización natural sigue siendo aproximada; usa Sincronizado si necesitas seguimiento palabra por palabra, con posibles pausas.
+- Prueba varias oraciones a 0.7× con ajuste 0 ms, luego repite el texto para comprobar la calibración.
+- Validación: sintaxis y simulaciones del motor; audio real y dispositivos pendientes.

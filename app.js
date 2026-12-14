@@ -9,7 +9,7 @@ $('theme').onchange=applyTheme;applyTheme();
 // Traducciones: copia en memoria del único diccionario IndexedDB.
 
 const tooltip=document.createElement('div');
-tooltip.id='translationTooltip';tooltip.className='translationTooltip';tooltip.hidden=true;tooltip.dataset.version='4.0.2';
+tooltip.id='translationTooltip';tooltip.className='translationTooltip';tooltip.hidden=true;tooltip.dataset.version='4.0.3';
 tooltip.setAttribute('role','tooltip');document.body.append(tooltip);
 let hoveredToken=null,hoverSerial=0,tooltipHideTimer=null,hoveredIndex=-1,showTimer=null;
 function cancelShow(){clearTimeout(showTimer);showTimer=null}
@@ -52,11 +52,17 @@ async function operation(fn){try{await fn()}catch(e){alert(e.message)}}
 function renderSaved(){const root=$('savedList');root.replaceChildren();const q=$('searchDict').value.toLowerCase();const all=Object.entries(saved).sort((a,b)=>a[0].localeCompare(b[0]));const entries=all.filter(([w,m])=>(w+' '+m).toLowerCase().includes(q));$('count').textContent=all.length+' palabras';for(const [w,m] of entries.slice(0,200)){const div=document.createElement('div');div.className='savedItem';const left=document.createElement('button');left.className='subtle';left.textContent=w+' — '+m;left.onclick=()=>openWord(w);const btn=document.createElement('button');btn.textContent='×';btn.title='Eliminar palabra';btn.onclick=()=>operation(async()=>{if(!confirm('¿Eliminar '+w+'?'))return;await api('word','DELETE',{word:w});await reload();if(selected===w)updateMeaningPanel(w)});div.append(left,btn);root.append(div)}if(entries.length>200)root.append(document.createTextNode('Primeros 200 resultados. Usa la búsqueda.'))}
 $('searchDict').oninput=renderSaved;
 function loadVoices(){if(!speechSupported)return;voices=speechSynthesis.getVoices().filter(v=>v.lang.toLowerCase().startsWith('en'));const select=$('voice'),old=select.value;select.replaceChildren();voices.forEach((v,i)=>{const opt=document.createElement('option');opt.value=String(i);opt.textContent=v.name+' ('+v.lang+')';select.append(opt)});if(voices.length)select.value=voices.some((v,i)=>String(i)===old)?old:'0';else{const opt=document.createElement('option');opt.textContent='Voz predeterminada';opt.value='';select.append(opt)}}
-function offsetKey(){return 'ek_sync_offset:'+ (voices[Number($('voice').value)]?.voiceURI||'default')+':'+$('rate').value;}
+function offsetKey(){return 'ek_sync_offset_v403:'+ (voices[Number($('voice').value)]?.voiceURI||'default')+':'+$('rate').value;}
 function loadOffset(){const n=Number(localStorage.getItem(offsetKey())??0);$('syncOffset').value=Number.isFinite(n)?n:0;updateOffsetLabel();}
 function updateOffsetLabel(){$('offsetValue').textContent=($('syncOffset').value>0?'+':'')+$('syncOffset').value+' ms';}
 $('syncOffset').oninput=()=>{updateOffsetLabel();localStorage.setItem(offsetKey(),$('syncOffset').value);};
 let karaokeTimer=null;
+// Calibration is isolated by voice and speed, and survives sentence changes.
+function calibrationKey(){return 'ek_timing_v403:'+offsetKey()}
+function readCalibration(key){try{return JSON.parse(localStorage.getItem(key))||{}}catch{return {}}}
+function saveCalibration(key,data){try{localStorage.setItem(key,JSON.stringify(data))}catch{}}
+function bounded(n,min,max,fallback){return Number.isFinite(n)?Math.max(min,Math.min(max,n)):fallback}
+
 function clearKaraoke(){clearTimeout(karaokeTimer);karaokeTimer=null;}
 function stop(){clearKaraoke();clearTimeout(clickTimer);clickTimer=null;pausedWordIndex=null;spokenWordIndex=null;runId++;if(speechSupported)speechSynthesis.cancel();playing=false;$('play').textContent='▶ Escuchar';highlightWord(-1)}
 function resetReading(){stop();currentSentence=0;highlightSentence();$('bar').style.width='0%';}
@@ -88,36 +94,60 @@ function playSentence(startAt=null){
  const localWords=words.map((w,i)=>({...w,i})).filter(w=>w.start>=start&&w.start<s.end);
  if(localWords.length){spokenWordIndex=localWords[0].i;}
  $('bar').style.width=(100*start/Math.max(1,text.length))+'%';
- let position=-1, anchor=0, anchorTime=0, scale=1, lastBoundary=-1, startedAt=null;
+ let position=-1, anchor=0, anchorTime=0, lastBoundary=-1, startedAt=null;
+ let requestAt=performance.now(), boundaryTime=null, boundaryScale=null;
+ const key=calibrationKey(), calibration=readCalibration(key);
  const rate=Number($('rate').value)||0.7;
- const weights=localWords.map((w,n)=>(Math.max(180,125+w.word.length*32)+(/[,:;.!?]/.test(text.slice(w.end,localWords[n+1]?.start??s.end))?130:0))/rate);
+ // Conservative initial estimate; punctuation and syllables affect duration.
+ const weights=localWords.map((w,n)=>{
+  const syllables=Math.max(1,(w.word.toLowerCase().match(/[aeiouy]+/g)||[]).length);
+  const gap=text.slice(w.end,localWords[n+1]?.start??s.end);
+  return (Math.max(230,110+syllables*115+w.word.length*13)+(/[,:;]/.test(gap)?170:0)+(/[.!?]/.test(gap)?120:0))/rate;
+ });
  const offsets=[0];weights.forEach(w=>offsets.push(offsets.at(-1)+w));
+ let scale=bounded(calibration.scale,0.45,3.5,1.35);
  function showPosition(n){
   const w=localWords[n];if(!w||n===position)return;
   position=n;spokenWordIndex=w.i;highlightWord(w.i);
   $('bar').style.width=(100*w.start/Math.max(1,text.length))+'%';
  }
- function beginClock(){
-  if(startedAt!==null)return;
-  startedAt=anchorTime=performance.now();
+ function beginClock(real=false){
+  const now=performance.now();
+  if(real){calibration.latency=bounded(now-requestAt,0,3000,250);}
+  if(startedAt===null||(real&&lastBoundary<0)){
+   startedAt=anchorTime=now;anchor=0;showPosition(0);
+  }
  }
  function scheduleFallback(){
   clearKaraoke();if(token!==runId||!playing||!localWords.length)return;
-  // Some mobile engines omit onstart and onboundary. Poll the engine independently.
-  if(startedAt===null&&speechSynthesis.speaking&&!speechSynthesis.pending)beginClock();
+  const now=performance.now();
+  // speaking may be true while the engine is still preparing audio.
+  if(startedAt===null&&speechSynthesis.speaking&&!speechSynthesis.pending&&now-requestAt>=Math.max(350,bounded(calibration.latency,0,3000,500)))beginClock();
   if(startedAt!==null){
    const lead=Number($('syncOffset').value)||0;
-   const elapsed=performance.now()-anchorTime+lead;
-   let n=anchor;
-   while(n+1<localWords.length&&(offsets[n+1]-offsets[anchor])*scale<=elapsed)n++;
-   // Advance at most one token per tick; never rewind on a late event.
-   if(n>position)showPosition(position+1);
+   // Real word boundaries own the display. Only estimate after a prolonged gap.
+   const silenceLimit=Math.max(1200,(weights[anchor]||500)*scale*2.2);
+   if(lastBoundary<0||now-anchorTime>silenceLimit){
+    const elapsed=now-anchorTime+lead;
+    let n=anchor;
+    while(n+1<localWords.length&&(offsets[n+1]-offsets[anchor])*scale<=elapsed)n++;
+    // Never race to the final word before the audio has finished.
+    if(n>position)showPosition(n);
+   }
   }
   karaokeTimer=setTimeout(scheduleFallback,40);
  }
  function finishSentence(){
   if(token!==runId)return;
   clearKaraoke();
+  if($('syncMode').value==='natural'&&startedAt!==null&&localWords.length>1){
+   const duration=performance.now()-startedAt;
+   const measured=duration/offsets.at(-1);
+   if(measured>=0.45&&measured<=3.5){
+    calibration.scale=bounded(scale*0.35+measured*0.65,0.45,3.5,scale);
+    saveCalibration(key,calibration);
+   }
+  }
   if($('loop').checked){playSentence()}
   else if(currentSentence<sentences.length-1){currentSentence++;playSentence()}
   else{resetReading();$('bar').style.width='100%';$('status').textContent='Lectura finalizada.'}
@@ -139,20 +169,24 @@ function playSentence(startAt=null){
   nextWord(0);return;
  }
  showPosition(0);
- speak(spokenText,finishSentence,(charIndex)=>{
+ requestAt=performance.now();
+ speak(spokenText,finishSentence,(charIndex,elapsedTime)=>{
   if(token!==runId||!playing||!Number.isFinite(charIndex))return;
   const abs=start+charIndex;
   const n=localWords.findIndex(w=>abs>=w.start&&abs<w.end);
   if(n<0||n<=lastBoundary)return;
   beginClock();
   const now=performance.now();
-  if(n>anchor){
-   const measured=(now-anchorTime)/(offsets[n]-offsets[anchor]);
-   if(measured>0.35&&measured<2.5)scale=0.7*scale+0.3*measured;
+  const eventTime=Number.isFinite(elapsedTime)&&elapsedTime>0?elapsedTime*1000:null;
+  if(lastBoundary>=0&&n>anchor){
+   const delta=eventTime!==null&&boundaryTime!==null&&eventTime>boundaryTime?eventTime-boundaryTime:now-anchorTime;
+   const measured=delta/(offsets[n]-offsets[anchor]);
+   if(measured>=0.45&&measured<=3.5){boundaryScale=boundaryScale===null?measured:0.65*boundaryScale+0.35*measured;scale=boundaryScale;}
   }
-  lastBoundary=n;anchor=n;anchorTime=now;
-  if(n>position)showPosition(n);
- },()=>{if(token===runId)beginClock()});
+  lastBoundary=n;anchor=n;anchorTime=now;boundaryTime=eventTime;
+  // Correct an estimated highlight even if it must move backwards.
+  showPosition(n);
+ },()=>{if(token===runId)beginClock(true)});
  if(token===runId&&playing)scheduleFallback();
 }
 $('play').onclick=()=>{if(!speechSupported||editingInline||!words.length)return;if(playing){pauseAtWord(spokenWordIndex??words.findIndex(w=>w.sentence===currentSentence))}else if(pausedWordIndex!==null){playFromWord(pausedWordIndex)}else playSentence()};$('stop').onclick=()=>{resetReading();$('status').textContent='Reproducción detenida.'};$('prev').onclick=()=>{currentSentence=Math.max(0,currentSentence-1);playSentence()};$('next').onclick=()=>{currentSentence=Math.min(sentences.length-1,currentSentence+1);playSentence()};function restartAtCurrent(){if(playing)playSentence(words[spokenWordIndex]?.start??null)}$('rate').onchange=()=>{loadOffset();restartAtCurrent()};$('voice').onchange=()=>{loadOffset();restartAtCurrent()};$('syncMode').onchange=restartAtCurrent;$('edit').onclick=()=>{const area=$('editorArea');area.hidden=!area.hidden;if(!area.hidden){$('source').value='';$('source').focus()}};$('apply').onclick=()=>{const val=$('source').value.trim();if(!val)return alert('Escribe un texto primero.');stop();text=val;currentSentence=0;localStorage.setItem('ek_text',text);render();$('editorArea').hidden=true;$('bar').style.width='0%'};$('saveWord').onclick=()=>operation(async()=>{const w=selected,m=$('meaning').value.trim();if(!w||!m)throw Error('Completa palabra y significado');await api('word','PUT',{word:w,meaning:m});await reload();if(selected===w){$('meaningSource').textContent='Traducción guardada';$('saveWord').textContent='✓ Guardada'}});$('speakWord').onclick=()=>{if(!selected||editingInline)return;const resume=playing?spokenWordIndex:pausedWordIndex;stop();pausedWordIndex=resume;speak(selected,()=>{},null)};$('readFromWord').onclick=()=>{if(!editingInline&&selectedIndex>=0)playFromWord(selectedIndex)};$('export').onclick=()=>{const lines=[['English','Español'],...Object.entries(saved)];const csv='\ufeff'+lines.map(row=>row.map(x=>'"'+String(x).replace(/^[\s]*[=+@-]/,m=>"'"+m).replace(/"/g,'""')+'"').join(',')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='diccionario_ingles.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
